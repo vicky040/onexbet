@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onexbet/core/router/app_router.dart';
@@ -152,6 +154,33 @@ void main() {
       // What goes back on save.
       expect(bank.toJson()['limit'], 40000);
       expect(bank.toJson().containsKey('id'), isFalse);
+      expect(bank.upiQr, isNull);
+      expect(bank.upiQrBytes, isNull);
+    });
+
+    test('a bank carries its UPI QR code as a data URL', () {
+      final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+      final dataUrl = encodeImageDataUrl(png);
+      expect(dataUrl, startsWith('data:image/png;base64,'));
+
+      final bank = BankAccount.fromJson({
+        'id': 'b1',
+        'upiId': 'demo.sbi@oksbi',
+        'upiQr': dataUrl,
+      });
+      expect(bank.upiQrBytes, png);
+      expect(bank.toJson()['upiQr'], dataUrl);
+
+      // Removing it sends an explicit null, which clears it on the server.
+      final cleared = bank.copyWith(clearUpiQr: true);
+      expect(cleared.toJson().containsKey('upiQr'), isTrue);
+      expect(cleared.toJson()['upiQr'], isNull);
+
+      expect(
+        encodeImageDataUrl(Uint8List.fromList([0xFF, 0xD8, 0xFF])),
+        startsWith('data:image/jpeg;base64,'),
+      );
+      expect(decodeImageDataUrl('not a data url'), isNull);
     });
 
     test('a deposit takes its after-balance from the server', () {

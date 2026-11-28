@@ -83,6 +83,7 @@ export function serializeBankAccount(bank: BankAccount) {
     accountNumber: bank.accountNumber,
     ifsc: bank.ifsc,
     upiId: bank.upiId,
+    upiQr: bank.upiQr,
     // `limit` is the key the Dart model reads; `dailyLimit` is its real name.
     limit: bank.dailyLimit,
     dailyLimit: bank.dailyLimit,

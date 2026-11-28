@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
@@ -35,6 +36,9 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
   final _limit = TextEditingController();
   final _amountLimit = TextEditingController();
   final _txnLimit = TextEditingController();
+
+  /// The UPI QR code as an image data URL, or null for none.
+  String? _upiQr;
   var _isActive = false;
   var _prefilled = false;
   var _saving = false;
@@ -64,6 +68,7 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
     _accountNumber.text = bank.accountNumber;
     _ifsc.text = bank.ifsc;
     _upi.text = bank.upiId;
+    _upiQr = bank.upiQr;
     _limit.text = '${bank.limit}';
     _amountLimit.text = bank.amountLimit.toStringAsFixed(0);
     _txnLimit.text = '${bank.txnLimit}';
@@ -81,6 +86,7 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
       accountNumber: _accountNumber.text.trim(),
       ifsc: _ifsc.text.trim().toUpperCase(),
       upiId: _upi.text.trim(),
+      upiQr: _upiQr,
       limit: int.parse(_limit.text),
       amountLimit: double.parse(_amountLimit.text),
       txnLimit: int.parse(_txnLimit.text),
@@ -95,6 +101,32 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
       if (mounted) showMessage(context, 'Could not save bank: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// The server accepts a data URL of up to 1.4M characters (about 1 MB of
+  /// image). The resized picks below stay far under it.
+  static const _maxQrDataUrlLength = 1400000;
+
+  Future<void> _pickQr() async {
+    try {
+      // A QR stays scannable at 1000px, and shrinking it keeps the upload small.
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1000,
+        maxHeight: 1000,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final dataUrl = encodeImageDataUrl(await file.readAsBytes());
+      if (!mounted) return;
+      if (dataUrl.length > _maxQrDataUrlLength) {
+        showMessage(context, 'That image is too large. Choose a smaller QR image.');
+        return;
+      }
+      setState(() => _upiQr = dataUrl);
+    } catch (e) {
+      if (mounted) showMessage(context, 'Could not open gallery: $e');
     }
   }
 
@@ -240,6 +272,12 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
                   ),
                   validator: Validators.upi,
                 ),
+                formGap,
+                _UpiQrPicker(
+                  bytes: decodeImageDataUrl(_upiQr),
+                  onPick: _pickQr,
+                  onRemove: () => setState(() => _upiQr = null),
+                ),
               ],
             ),
           ),
@@ -292,6 +330,72 @@ class _BankFormScreenState extends ConsumerState<BankFormScreen> {
             label: _isEdit ? 'Save changes' : 'Add bank account',
             loading: _saving,
             onPressed: _save,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The optional UPI QR code upload under the UPI ID field: a button until an
+/// image is chosen, then a preview with Change and Remove.
+class _UpiQrPicker extends StatelessWidget {
+  const _UpiQrPicker({
+    required this.bytes,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final Uint8List? bytes;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (bytes == null) {
+      return OutlinedButton.icon(
+        key: const Key('uploadUpiQr'),
+        onPressed: onPick,
+        icon: const Icon(Icons.qr_code_2_rounded),
+        label: const Text('Upload UPI QR code (optional)'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryBlue,
+          minimumSize: const Size.fromHeight(52),
+          side: const BorderSide(color: AppColors.border, width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      );
+    }
+    return RecordCard(
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              color: Colors.white,
+              width: 88,
+              height: 88,
+              child: Image.memory(
+                bytes!,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.broken_image_outlined, color: AppColors.danger),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Text(
+              'UPI QR code',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(onPressed: onPick, child: const Text('Change')),
+          IconButton(
+            key: const Key('removeUpiQr'),
+            tooltip: 'Remove QR code',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: onRemove,
           ),
         ],
       ),

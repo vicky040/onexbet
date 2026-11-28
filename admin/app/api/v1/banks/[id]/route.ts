@@ -39,6 +39,8 @@ export const PATCH = withRoute(async (request: Request, { params }: Params) => {
       accountNumber: body.accountNumber,
       ifsc: body.ifsc,
       upiId: body.upiId,
+      // undefined leaves the stored QR alone; null removes it.
+      upiQr: body.upiQr,
       ...(dailyLimit === undefined ? {} : { dailyLimit }),
       amountLimit: body.amountLimit,
       txnLimit: body.txnLimit,

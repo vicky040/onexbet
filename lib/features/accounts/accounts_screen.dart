@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -116,8 +117,28 @@ class BankCard extends ConsumerWidget {
     }
   }
 
+  void _showQr(BuildContext context, Uint8List bytes) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('UPI QR · ${bank.upiId}'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320, maxHeight: 320),
+          child: Image.memory(bytes, fit: BoxFit.contain),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final qr = bank.upiQrBytes;
     return RecordCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,13 +180,22 @@ class BankCard extends ConsumerWidget {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => context.push(Routes.editBank(bank.id)),
-              icon: const Icon(Icons.edit_rounded),
-              label: const Text('Edit', style: TextStyle(fontSize: 16)),
-            ),
+          Row(
+            children: [
+              if (qr != null)
+                TextButton.icon(
+                  key: Key('bankQr_${bank.id}'),
+                  onPressed: () => _showQr(context, qr),
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: const Text('View QR', style: TextStyle(fontSize: 16)),
+                ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => context.push(Routes.editBank(bank.id)),
+                icon: const Icon(Icons.edit_rounded),
+                label: const Text('Edit', style: TextStyle(fontSize: 16)),
+              ),
+            ],
           ),
         ],
       ),

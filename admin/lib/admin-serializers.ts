@@ -139,6 +139,7 @@ export function adminBankAccount(bank: WithAgent<BankAccount>) {
     accountNumber: bank.accountNumber,
     ifsc: bank.ifsc,
     upiId: bank.upiId,
+    upiQr: bank.upiQr,
     dailyLimit: bank.dailyLimit,
     amountLimit: toNumber(bank.amountLimit),
     txnLimit: bank.txnLimit,

@@ -49,6 +49,17 @@ export const upiSchema = z
   .trim()
   .regex(UPI, "Enter a valid UPI ID (e.g. name@bank)");
 
+/** About 1 MB of image once base64 is decoded; a resized QR is far smaller. */
+const UPI_QR_MAX_LENGTH = 1_400_000;
+
+export const upiQrSchema = z
+  .string()
+  .max(UPI_QR_MAX_LENGTH, "The QR code image is too large")
+  .regex(
+    /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/,
+    "The QR code must be a PNG, JPEG, WebP or GIF image",
+  );
+
 // ---------------------------------------------------------------------------
 // Agent API (v1)
 // ---------------------------------------------------------------------------
@@ -100,6 +111,9 @@ export const bankAccountSchema = z.object({
     .toUpperCase()
     .regex(IFSC, "Enter a valid IFSC (e.g. SBIN0001234)"),
   upiId: upiSchema,
+  /// The UPI QR code as an image data URL. `null` removes a stored one;
+  /// leaving the key out keeps it as it is.
+  upiQr: upiQrSchema.nullable().optional(),
   limit: z.coerce.number().int().min(0).max(100_000_000).optional(),
   dailyLimit: z.coerce.number().int().min(0).max(100_000_000).optional(),
   amountLimit: z.coerce.number().min(0).max(99_999_999.99),

@@ -136,6 +136,10 @@ model BankAccount {
   accountNumber String
   ifsc          String
   upiId         String
+  /// The UPI QR code image as a data URL (data:image/png;base64,…), or null
+  /// when the agent has not uploaded one. Kept inline because the API has
+  /// no file storage; the app shrinks the image before sending it.
+  upiQr         String?
   /// "Daily limit" in the Flutter bank form.
   dailyLimit    Int      @default(0)
   amountLimit   Decimal  @default(0) @db.Decimal(14, 2)

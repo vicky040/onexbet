@@ -296,9 +296,15 @@ The wire shape carries **both** `limit` (the key the Dart model reads) and
 ```json
 { "id": "…", "bankName": "State Bank of India", "accountHolder": "Sam Tester",
   "accountNumber": "30112233967", "ifsc": "SBIN0001234", "upiId": "demo.sbi@oksbi",
+  "upiQr": "data:image/png;base64,…",
   "limit": 40000, "dailyLimit": 40000, "amountLimit": 40000, "txnLimit": 40000,
   "isActive": true, "createdAt": "…" }
 ```
+
+`upiQr` is the agent's uploaded UPI QR code as an image data URL (PNG, JPEG,
+WebP or GIF, up to about 1 MB), or `null` when none was uploaded. It is
+optional on write. On `PATCH`, leaving the key out keeps the stored QR and
+sending `null` removes it.
 
 Validation matches `lib/core/utils/validators.dart` exactly — same IFSC,
 UPI, account-number and mobile rules — so anything the app accepts, the

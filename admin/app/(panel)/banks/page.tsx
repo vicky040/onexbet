@@ -97,7 +97,25 @@ export default async function BanksPage({
     },
     {
       header: "UPI",
-      cell: (bank) => <span className="text-xs text-muted">{bank.upiId}</span>,
+      cell: (bank) => (
+        <div className="text-xs text-muted">
+          <span>{bank.upiId}</span>
+          {bank.upiQr ? (
+            // A data URL cannot be opened in a new tab, so the QR expands in place.
+            <details className="mt-1">
+              <summary className="cursor-pointer font-semibold text-ink">View QR</summary>
+              {/* eslint-disable-next-line @next/next/no-img-element -- inline data URL */}
+              <img
+                src={bank.upiQr}
+                alt={`UPI QR for ${bank.upiId}`}
+                className="mt-2 h-40 w-40 rounded-lg border border-line bg-white object-contain p-1"
+              />
+            </details>
+          ) : (
+            <span className="block">No QR</span>
+          )}
+        </div>
+      ),
     },
     {
       header: "Limits",

@@ -31,6 +31,7 @@ export const POST = withRoute(async (request: Request) => {
       accountNumber: body.accountNumber,
       ifsc: body.ifsc,
       upiId: body.upiId,
+      upiQr: body.upiQr ?? null,
       dailyLimit: body.dailyLimit ?? body.limit ?? 0,
       amountLimit: body.amountLimit,
       txnLimit: body.txnLimit,
