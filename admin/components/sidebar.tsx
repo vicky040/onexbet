@@ -9,6 +9,7 @@ import {
   ArrowDownToLine,
   Banknote,
   Bell,
+  KeyRound,
   Landmark,
   LayoutDashboard,
   Menu,
@@ -26,6 +27,7 @@ export type NavBadges = {
   payouts?: number;
   support?: number;
   agents?: number;
+  accessRequests?: number;
 };
 
 type NavItem = {
@@ -42,6 +44,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, masters: true },
   { href: "/agents", label: "Agents", icon: Users, badge: "agents", masters: true },
+  { href: "/access-requests", label: "Access requests", icon: KeyRound, badge: "accessRequests" },
   { href: "/deposits", label: "Deposits", icon: ArrowDownToLine, badge: "deposits" },
   { href: "/payouts", label: "Payouts", icon: Banknote, badge: "payouts" },
   { href: "/payins", label: "Payins", icon: Wallet },
@@ -173,7 +176,10 @@ export function MobileNav({
   }, [open]);
 
   const alerts =
-    (badges.deposits ?? 0) + (badges.payouts ?? 0) + (badges.support ?? 0);
+    (badges.deposits ?? 0) +
+    (badges.payouts ?? 0) +
+    (badges.support ?? 0) +
+    (badges.accessRequests ?? 0);
 
   return (
     <div className="lg:hidden">

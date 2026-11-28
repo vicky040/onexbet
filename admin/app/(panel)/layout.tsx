@@ -34,7 +34,7 @@ export default async function PanelLayout({
     ? { referredById: admin.agentId }
     : {};
 
-  const [deposits, payouts, support, pendingAgents] = await Promise.all([
+  const [deposits, payouts, support, pendingAgents, accessRequests] = await Promise.all([
     isMaster ? 0 : prisma.deposit.count({ where: { status: "PENDING" } }),
     isMaster ? 0 : prisma.payout.count({ where: { status: "PAYMENT_RECEIVED" } }),
     isMaster
@@ -43,6 +43,8 @@ export default async function PanelLayout({
           where: { fromAgent: true, readByAdmin: false },
         }),
     prisma.agent.count({ where: { status: "PENDING", ...masterAgentFilter } }),
+    // Not tied to any agent, so a master has no share of them.
+    isMaster ? 0 : prisma.accessRequest.count({ where: { status: "PENDING" } }),
   ]);
 
   const badges: NavBadges = {
@@ -50,6 +52,7 @@ export default async function PanelLayout({
     payouts,
     support,
     agents: pendingAgents,
+    accessRequests,
   };
 
   const account = (

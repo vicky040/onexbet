@@ -147,6 +147,7 @@ export function statusTone(status: string): BadgeTone {
   switch (status) {
     case "COMPLETED":
     case "ACTIVE":
+    case "APPROVED":
       return "success";
     case "PAYMENT_RECEIVED":
       return "info";
@@ -157,6 +158,7 @@ export function statusTone(status: string): BadgeTone {
     case "FAILED":
     case "BLOCKED":
     case "CANCELLED":
+    case "REJECTED":
       return "danger";
     default:
       return "neutral";
