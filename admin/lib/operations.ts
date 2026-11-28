@@ -1057,3 +1057,54 @@ export async function updatePayoutAmounts(input: {
 
   return payout;
 }
+
+// ---------------------------------------------------------------------------
+// Access requests (people who paid through the Telegram bot)
+// ---------------------------------------------------------------------------
+
+/**
+ * Records a decision on a request: the payment was checked and is good
+ * (APPROVED), or it was not (REJECTED). Approving does not create the agent —
+ * that needs a password and a plan, and stays a deliberate step under Agents.
+ *
+ * Only a PENDING request can be decided. The status change is one atomic
+ * update that matches only a pending row, so two admins clicking at once
+ * cannot both decide it. Who decided and when lives in the audit log.
+ */
+export async function reviewAccessRequest(input: {
+  id: string;
+  adminId: string;
+  decision: "APPROVED" | "REJECTED";
+  note?: string;
+}) {
+  const claimed = await prisma.accessRequest.updateMany({
+    where: { id: input.id, status: "PENDING" },
+    data: { status: input.decision, reviewNote: input.note ?? null },
+  });
+
+  const request = await prisma.accessRequest.findUnique({
+    where: { id: input.id },
+  });
+  if (!request) throw ApiError.notFound("Access request");
+  if (claimed.count === 0) {
+    throw ApiError.conflict(
+      `This request was already ${request.status.toLowerCase()}`,
+    );
+  }
+
+  const verb = input.decision === "APPROVED" ? "Approved" : "Rejected";
+  await writeAudit({
+    adminId: input.adminId,
+    action: `accessRequest.${input.decision === "APPROVED" ? "approve" : "reject"}`,
+    entity: "AccessRequest",
+    entityId: request.id,
+    summary: `${verb} access request from ${request.name}`,
+    meta: {
+      utr: request.utr,
+      telegramId: request.telegramId,
+      note: input.note ?? null,
+    },
+  });
+
+  return request;
+}

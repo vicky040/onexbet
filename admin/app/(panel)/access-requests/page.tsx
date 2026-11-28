@@ -1,7 +1,12 @@
 import type { AccessRequest, Prisma } from "@prisma/client";
 import { ExternalLink } from "lucide-react";
+import {
+  approveAccessRequestAction,
+  rejectAccessRequestAction,
+} from "@/app/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { DataTable, type Column } from "@/components/data-table";
+import { ActionForm, SubmitButton } from "@/components/form";
 import {
   Card,
   DateTime,
@@ -160,6 +165,37 @@ export default async function AccessRequestsPage({
     },
     { header: "Status", cell: (request) => <StatusBadge status={request.status} /> },
     { header: "Submitted", cell: (request) => <DateTime value={request.createdAt} /> },
+    {
+      header: "",
+      actions: true,
+      cell: (request) =>
+        request.status === "PENDING" ? (
+          <>
+            <ActionForm
+              action={approveAccessRequestAction}
+              hideMessage
+              confirm={`Mark ${request.name}'s payment as verified?\n\nThis does not create their agent account — add them under Agents next.`}
+            >
+              <input type="hidden" name="requestId" value={request.id} />
+              <SubmitButton variant="success" size="sm">
+                Approve
+              </SubmitButton>
+            </ActionForm>
+            <ActionForm
+              action={rejectAccessRequestAction}
+              hideMessage
+              confirm={`Reject the request from ${request.name}?\n\nThis only records the decision. It does not refund or contact them.`}
+            >
+              <input type="hidden" name="requestId" value={request.id} />
+              <SubmitButton variant="secondary" size="sm">
+                Reject
+              </SubmitButton>
+            </ActionForm>
+          </>
+        ) : (
+          <span className="text-xs text-muted">Decided</span>
+        ),
+    },
   ];
 
   return (
@@ -167,7 +203,7 @@ export default async function AccessRequestsPage({
       <AutoRefresh seconds={30} />
       <PageHeader
         title="Access requests"
-        subtitle="People who asked for an account in the Telegram bot and paid. Check the payment, then create the agent."
+        subtitle="People who asked for an account in the Telegram bot and paid. Check the payment and approve or reject it, then create the agent under Agents."
       />
 
       <div className="grid gap-4 sm:grid-cols-3">

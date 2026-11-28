@@ -21,6 +21,7 @@ import {
   failPayout,
   recordPayin,
   rejectDeposit,
+  reviewAccessRequest,
   sendNotification,
   settlePayout,
   updatePayin,
@@ -177,6 +178,44 @@ export async function rejectDepositAction(
     });
     return `Rejected ${deposit.reference}`;
   }, ["/deposits", "/"]);
+}
+
+// ---------------------------------------------------------------------------
+// Access requests
+// ---------------------------------------------------------------------------
+
+async function decideAccessRequest(
+  form: FormData,
+  decision: "APPROVED" | "REJECTED",
+): Promise<ActionState> {
+  return run(async () => {
+    // Not a master: these come from outside any master's referrals.
+    const admin = await requireFullAdmin();
+    const id = str(form, "requestId");
+    if (!id) throw ApiError.badRequest("Missing access request");
+
+    const request = await reviewAccessRequest({
+      id,
+      adminId: admin.id,
+      decision,
+      note: str(form, "note"),
+    });
+    return `${decision === "APPROVED" ? "Approved" : "Rejected"} ${request.name}`;
+  }, ["/access-requests", "/"]);
+}
+
+export async function approveAccessRequestAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  return decideAccessRequest(form, "APPROVED");
+}
+
+export async function rejectAccessRequestAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  return decideAccessRequest(form, "REJECTED");
 }
 
 // ---------------------------------------------------------------------------
