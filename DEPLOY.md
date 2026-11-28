@@ -4,8 +4,8 @@
 
 | | |
 | --- | --- |
-| Admin panel + API | https://onexbet-admin.vercel.app |
-| Agent website | https://onexbet-app.vercel.app |
+| Admin panel + API | https://admin-onexbet.vercel.app |
+| Agent website | https://one-xbet.vercel.app |
 | Database | Neon Postgres (pooled endpoint) |
 
 Both are deployed from the CLI. There is no Git connection yet, so a push
@@ -59,7 +59,7 @@ Environment variables:
 | `REFRESH_TOKEN_TTL_DAYS` | `30` (optional) |
 | `ADMIN_SESSION_TTL` | `8h` (optional) |
 
-Deploy. You now have something like `https://onexbet-admin.vercel.app`.
+Deploy. You now have something like `https://admin-onexbet.vercel.app`.
 
 ### Create the schema and the first admin
 
@@ -91,12 +91,12 @@ characters.
 Check it:
 
 ```sh
-curl https://onexbet-admin.vercel.app/api/v1/health
+curl https://admin-onexbet.vercel.app/api/v1/health
 ```
 
 → `{"ok":true,"data":{"status":"ok","database":"reachable",...}}`
 
-Then sign in to the panel at `https://onexbet-admin.vercel.app/login`.
+Then sign in to the panel at `https://admin-onexbet.vercel.app/login`.
 
 ## 3. The Flutter project
 
@@ -111,7 +111,7 @@ directory and the SPA rewrite, so the only thing to add is:
 
 | Name | Value |
 | --- | --- |
-| `API_BASE_URL` | `https://onexbet-admin.vercel.app/api/v1` |
+| `API_BASE_URL` | `https://admin-onexbet.vercel.app/api/v1` |
 | `ANDROID_APK_URL` | `/downloads/onexbet-agent.apk` (optional) |
 | `FLUTTER_VERSION` | `3.44.1` (optional; the build script's default) |
 
@@ -133,7 +133,7 @@ this on the **admin** project and redeploy it:
 
 | Name | Value |
 | --- | --- |
-| `ALLOWED_ORIGINS` | `https://onexbet-app.vercel.app` |
+| `ALLOWED_ORIGINS` | `https://one-xbet.vercel.app` |
 
 Comma-separate several (a custom domain, a staging URL). Preview deployments
 get a new hostname each time, so add those you care about or use a stable
@@ -143,8 +143,8 @@ network error on every request.
 Verify:
 
 ```sh
-curl -i https://onexbet-admin.vercel.app/api/v1/health \
-  -H "Origin: https://onexbet-app.vercel.app" | grep -i access-control-allow-origin
+curl -i https://admin-onexbet.vercel.app/api/v1/health \
+  -H "Origin: https://one-xbet.vercel.app" | grep -i access-control-allow-origin
 ```
 
 ## Deploying from the CLI instead
@@ -163,7 +163,7 @@ download by building locally and uploading the output:
 
 ```sh
 flutter build web --release \
-  --dart-define=API_BASE_URL=https://onexbet-admin.vercel.app/api/v1
+  --dart-define=API_BASE_URL=https://admin-onexbet.vercel.app/api/v1
 cd build/web && vercel --prod
 ```
 
@@ -184,7 +184,7 @@ That gives up automatic deploys on push.
 - [ ] Deposit screenshots have somewhere to go if you want them; `proofUrl`
       takes a URL and nothing uploads files yet.
 - [ ] The Android app points at the deployed API over HTTPS:
-      `flutter build apk --release --dart-define=API_BASE_URL=https://onexbet-admin.vercel.app/api/v1`
+      `flutter build apk --release --dart-define=API_BASE_URL=https://admin-onexbet.vercel.app/api/v1`
       (the debug cleartext exception only covers localhost).
 
 ## Hosting the Android build
@@ -194,7 +194,7 @@ repository. It is served as a static file by the Flutter project:
 
 ```sh
 # Build it against the deployed API, not localhost.
-flutter build apk --release   --dart-define=API_BASE_URL=https://onexbet-admin.vercel.app/api/v1
+flutter build apk --release   --dart-define=API_BASE_URL=https://admin-onexbet.vercel.app/api/v1
 
 mkdir -p web/downloads
 cp build/app/outputs/flutter-apk/app-release.apk web/downloads/onexbet-agent.apk

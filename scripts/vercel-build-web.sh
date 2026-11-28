@@ -3,7 +3,7 @@
 # Builds the Flutter web app on Vercel, which has no Flutter SDK of its own.
 #
 # Set these in the Vercel project (Settings -> Environment Variables):
-#   API_BASE_URL     required, e.g. https://onexbet-admin.vercel.app/api/v1
+#   API_BASE_URL     required, e.g. https://admin-onexbet.vercel.app/api/v1
 #   ANDROID_APK_URL  optional, e.g. /downloads/onexbet-agent.apk. When set,
 #                    Profile offers the Android download; when empty it does
 #                    not, so an unset variable never shows a dead link.
