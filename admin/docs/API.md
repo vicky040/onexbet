@@ -327,6 +327,34 @@ value under its real name).
 
 ---
 
+# Bot API (`/api/bot`)
+
+Called by the Telegram bot, not by people. Every request carries
+`Authorization: Bearer <BOT_API_KEY>`; with the variable unset the whole
+namespace answers 500 rather than letting anyone in.
+
+## `POST /access-requests`
+
+Stores someone's request for an account together with the reference of the
+payment they say they made (UPI UTR or USDT hash). They are not an agent yet: check it against
+the bank statement or the chain, then create the agent in the panel.
+
+```json
+{ "telegramId": "123456789", "telegramUsername": "asha_r",
+  "name": "Asha Rao", "mobile": "9876543210",
+  "email": "asha@example.com", "utr": "412345678901" }
+```
+
+| Status | Meaning |
+| --- | --- |
+| `201` | stored — `{ "id", "utr", "status": "PENDING", "created": true }` |
+| `200` | the same Telegram account sent the same UTR again — `created: false`, nothing new stored |
+| `409` | that UTR was already submitted by a different Telegram account |
+| `422` | a field is invalid (`utr` is a 12-digit UPI UTR or a 64-character USDT transaction hash; hashes are stored lowercase) |
+| `401` | missing or wrong bot key |
+
+---
+
 # Admin API (`/api/admin`)
 
 `POST /api/admin/auth/login` with `{ "email", "password" }` sets the session

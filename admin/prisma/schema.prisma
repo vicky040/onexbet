@@ -247,6 +247,37 @@ model Deposit {
   @@index([status, createdAt])
 }
 
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Someone who asked for an account through the Telegram bot and paid the
+/// joining amount, by USDT or UPI. They are not an Agent yet — an admin checks
+/// the payment reference (`utr`) against the chain or the bank statement, then
+/// creates the agent by hand.
+model AccessRequest {
+  id               String              @id @default(cuid())
+  /// Telegram ids can exceed 32 bits; kept as text, it is only ever an id.
+  telegramId       String
+  telegramUsername String?
+  name             String
+  mobile           String
+  email            String
+  /// The payment reference the person typed in: a 12-digit UPI UTR, or the
+  /// 64-character hash of a USDT transfer. Unique, so the same payment
+  /// cannot be claimed twice.
+  utr              String              @unique
+  status           AccessRequestStatus @default(PENDING)
+  reviewNote       String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([telegramId])
+}
+
 model Notification {
   id          String    @id @default(cuid())
   agentId     String

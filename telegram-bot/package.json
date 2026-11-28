@@ -1,0 +1,17 @@
+{
+  "name": "onexbet-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Welcome, help and support bot for the 1XBET Agent Panel",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "webhook": "node --env-file-if-exists=.env scripts/set-webhook.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "grammy": "^1.30.0"
+  }
+}

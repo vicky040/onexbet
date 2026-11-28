@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.log
+.vercel
+
+.vercel
+.env*
+!.env.example
