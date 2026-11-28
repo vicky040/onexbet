@@ -1,8 +1,8 @@
 node_modules/
-.env
 *.log
 .vercel
 
-.vercel
+# Every .env file holds secrets (.env.local is a Vercel token), except the
+# template, which has none.
 .env*
 !.env.example
