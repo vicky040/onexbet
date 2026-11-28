@@ -153,9 +153,12 @@ export const createDepositSchema = z.object({
 
 /**
  * What the Telegram bot sends once someone has paid the joining amount.
- * `utr` is the payment's reference: a UPI UTR is exactly 12 digits, and a
- * USDT (Tron) transaction hash is exactly 64 hex characters. Hashes are
- * stored lowercase, so the unique index cannot be dodged by changing case.
+ * `utr` is the payment's reference — a UPI UTR or a USDT transaction ID. No
+ * format is enforced, because wallets and exchanges all write a transaction
+ * ID differently; whoever reviews the request checks it against the payment.
+ * It only has to be non-empty and no longer than 256 characters (a ceiling,
+ * not a format). Whitespace is dropped and case folded, so the unique index
+ * cannot be dodged by retyping the same ID differently.
  */
 export const createAccessRequestSchema = z.object({
   telegramId: z.string().trim().regex(/^\d{1,20}$/, "Invalid Telegram id"),
@@ -169,12 +172,9 @@ export const createAccessRequestSchema = z.object({
   email: emailSchema.max(120, "Email is too long"),
   utr: z
     .string()
-    .trim()
-    .regex(
-      /^(\d{12}|[0-9a-fA-F]{64})$/,
-      "Enter a 12-digit UTR or a 64-character transaction hash",
-    )
-    .transform((value) => value.toLowerCase()),
+    .max(256, "The payment reference is too long (256 characters at most)")
+    .transform((value) => value.replace(/\s+/g, "").toLowerCase())
+    .pipe(z.string().min(1, "Enter the payment reference (UTR or transaction ID)")),
 });
 
 export const sendSupportMessageSchema = z.object({

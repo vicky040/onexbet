@@ -269,8 +269,8 @@ model AccessRequest {
   name             String
   mobile           String
   email            String
-  /// The payment reference the person typed in: a 12-digit UPI UTR, or the
-  /// 64-character hash of a USDT transfer. Unique, so the same payment
+  /// The payment reference the person typed in: a UPI UTR, or the
+  /// transaction ID of a USDT transfer, in any format. Unique, so the same payment
   /// cannot be claimed twice.
   utr              String              @unique
   status           AccessRequestStatus @default(PENDING)

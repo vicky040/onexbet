@@ -614,7 +614,7 @@ describe("request access with payment", () => {
       assert.match(caption, /Amount: <b>3000 USDT<\/b>/);
       assert.ok(caption.includes(`<code>${ADDRESS}</code>`), "address is copyable text");
       assert.match(caption, /only USDT<\/b> on <b>TRC20 \(Tron\)/);
-      assert.match(caption, /transaction hash \(TXID\)/);
+      assert.match(caption, /transaction ID \(TXID\)/);
     });
 
     test("USDT is what you get when no method is chosen", () => {
@@ -627,7 +627,7 @@ describe("request access with payment", () => {
       assert.ok(msg.accessPaymentPrompt(usdtCfg, longest).length <= 1024);
     });
 
-    test("a transaction hash is stored, lowercased, and the admin sees it as a TXID", async () => {
+    test("a transaction ID is stored, lowercased, and the admin sees it as a TXID", async () => {
       const api = fakeApi();
       const h = harness(usdtCfg, { fetch: api.fetch });
       await usdtReply(h, ` ${HASH.toUpperCase()} `);
@@ -637,43 +637,65 @@ describe("request access with payment", () => {
       const notice = toAdmin(h)[0];
       assert.match(notice.text, new RegExp(`TXID: <code>${HASH}</code>`));
       assert.match(notice.text, /Tron explorer/);
-      assert.match(h.sent("sendMessage").at(-1).text, /saved your transaction hash/);
+      assert.match(h.sent("sendMessage").at(-1).text, /saved your transaction ID/);
     });
 
-    test("things that are not a transaction hash are explained and not stored", async () => {
-      const bad = [
-        "412345678901",          // a UPI UTR is the wrong thing to send for USDT
-        ADDRESS,                 // the wallet address, easily mixed up with the hash
-        HASH.slice(1),           // 63 characters
-        `${HASH}0`,              // 65 characters
-        `${HASH.slice(0, 63)}g`, // not hex
-        `0x${HASH}`,             // Ethereum style; Tron hashes have no prefix
+    test("a transaction ID in any format is accepted — there is no length or character rule", async () => {
+      const odd = [
+        HASH.slice(1),                // 63 characters, not the usual 64
+        `${HASH}0`,                   // 65
+        `0x${HASH}`,                  // Ethereum style prefix
+        "abc",                        // very short
+        "412345678901",               // a UPI-style number
+        "TXN-2026/11 28_x#7",         // punctuation and mixed case
+        "ünïcode-tx-ID",              // not even ASCII
+        "x".repeat(msg.MAX_REFERENCE_LENGTH), // right at the ceiling
       ];
-      for (const text of bad) {
+      for (const text of odd) {
         const api = fakeApi();
         const h = harness(usdtCfg, { fetch: api.fetch });
         await usdtReply(h, text);
-        assert.equal(api.requests.length, 0, `${text} is not stored`);
-        const again = h.sent("sendMessage").at(-1);
-        assert.match(again.text, /64 letters and numbers/);
-        assert.match(again.text, /not the wallet address/);
-        assert.match(again.text, /transaction hash \(TXID\)/, "asks for the right thing again");
+        assert.equal(api.requests.length, 1, `${text.slice(0, 20)}… is stored`);
+        assert.equal(toAdmin(h).length, 1, "and the admin is told");
+        assert.match(h.sent("sendMessage").at(-1).text, /saved your transaction ID/);
       }
     });
 
-    test("a hash someone else used is refused", async () => {
+    test("only an empty answer or an absurdly long one is turned away, and the ask is repeated", async () => {
+      const tooLong = "x".repeat(msg.MAX_REFERENCE_LENGTH + 1);
+      for (const text of [tooLong, " \n\t "]) {
+        const api = fakeApi();
+        const h = harness(usdtCfg, { fetch: api.fetch });
+        await usdtReply(h, text);
+        assert.equal(api.requests.length, 0, "not stored");
+        const again = h.sent("sendMessage").at(-1);
+        assert.match(again.text, /send your transaction ID \(TXID\), up to 256 characters/);
+        assert.match(again.text, /step 4 of 4/);
+        assert.doesNotMatch(again.text, /64/, "no 64-character rule is mentioned any more");
+      }
+    });
+
+    test("the UPI method still insists on a 12-digit UTR", async () => {
+      const api = fakeApi();
+      const h = harness(payCfg, { fetch: api.fetch });
+      await reply(h, msg.accessPaymentPrompt(payCfg, asha), HASH, { asCaption: true });
+      assert.equal(api.requests.length, 0);
+      assert.match(h.sent("sendMessage").at(-1).text, /exactly 12 digits/);
+    });
+
+    test("an ID someone else used is refused", async () => {
       const api = fakeApi(() => ({ status: 409, body: { ok: false } }));
       const h = harness(usdtCfg, { fetch: api.fetch });
       await usdtReply(h, HASH);
-      assert.match(h.sent("sendMessage").at(-1).text, /transaction hash has already been submitted/);
+      assert.match(h.sent("sendMessage").at(-1).text, /transaction ID has already been submitted/);
       assert.equal(toAdmin(h).length, 0);
     });
 
-    test("the expiry notice tells a payer not to pay twice and asks for the hash", async () => {
+    test("the expiry notice tells a payer not to pay twice and asks for the ID", async () => {
       const api = fakeApi();
       const h = harness(usdtCfg, { fetch: api.fetch });
       await usdtReply(h, HASH, { lateBy: msg.ACCESS_PAYMENT_WINDOW_SECONDS + 1 });
-      assert.match(h.sent("sendMessage").at(-1).text, /don't pay again.*transaction hash/s);
+      assert.match(h.sent("sendMessage").at(-1).text, /don't pay again.*transaction ID/s);
       assert.equal(api.requests.length, 0);
     });
   });

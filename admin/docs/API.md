@@ -342,7 +342,7 @@ namespace answers 500 rather than letting anyone in.
 ## `POST /access-requests`
 
 Stores someone's request for an account together with the reference of the
-payment they say they made (UPI UTR or USDT hash). They are not an agent yet: check it against
+payment they say they made (a UPI UTR or a USDT transaction ID). They are not an agent yet: check it against
 the bank statement or the chain, then create the agent in the panel.
 
 ```json
@@ -356,7 +356,7 @@ the bank statement or the chain, then create the agent in the panel.
 | `201` | stored — `{ "id", "utr", "status": "PENDING", "created": true }` |
 | `200` | the same Telegram account sent the same UTR again — `created: false`, nothing new stored |
 | `409` | that UTR was already submitted by a different Telegram account |
-| `422` | a field is invalid (`utr` is a 12-digit UPI UTR or a 64-character USDT transaction hash; hashes are stored lowercase) |
+| `422` | a field is invalid. `utr` has no format rule (any UPI UTR or transaction ID), only that it is not empty and at most 256 characters; whitespace is removed and it is stored lowercase |
 | `401` | missing or wrong bot key |
 
 ---

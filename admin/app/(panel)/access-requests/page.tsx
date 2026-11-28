@@ -20,8 +20,15 @@ export const metadata = { title: "Access requests · 1XBET Agent Admin" };
 const PER_PAGE = 25;
 const STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
 
-/** A Tron transaction hash is 64 hex characters; a UPI UTR is 12 digits. */
+/**
+ * References are free text, so these only decide the label and whether a
+ * Tronscan link would make sense: a Tron hash is 64 hex characters, a UPI UTR
+ * is 12 digits. Anything else is shown as a plain transaction ID.
+ */
 const isTronHash = (reference: string) => /^[0-9a-f]{64}$/.test(reference);
+const isUpiUtr = (reference: string) => /^\d{12}$/.test(reference);
+const referenceLabel = (reference: string) =>
+  isTronHash(reference) ? "USDT hash" : isUpiUtr(reference) ? "UPI UTR" : "Transaction ID";
 
 export default async function AccessRequestsPage({
   searchParams,
@@ -131,10 +138,10 @@ export default async function AccessRequestsPage({
       cell: (request) => (
         <div className="min-w-0">
           <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">
-            {isTronHash(request.utr) ? "USDT hash" : "UPI UTR"}
+            {referenceLabel(request.utr)}
           </span>
           <Reference>
-            {/* Break anywhere: a 64-character hash has no spaces to wrap at. */}
+            {/* Break anywhere: an ID has no spaces to wrap at. */}
             <span className="break-all">{request.utr}</span>
           </Reference>
           {isTronHash(request.utr) ? (

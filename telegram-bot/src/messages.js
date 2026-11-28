@@ -20,6 +20,14 @@ export function esc(text) {
  * reference looks like. Picked by ACCESS_PAYMENT_METHOD; USDT is the default
  * because that is what the platform's joining deposits are in.
  */
+/**
+ * The longest payment reference accepted. Not a format rule — just a ceiling
+ * so a pasted essay cannot reach the database or an admin message. A Tron
+ * hash is 64 characters, so this leaves a lot of room. Keep in step with the
+ * admin API's `utr` limit.
+ */
+export const MAX_REFERENCE_LENGTH = 256;
+
 const METHODS = {
   upi: {
     payWord: "pay by UPI",
@@ -34,14 +42,16 @@ const METHODS = {
   },
   usdt: {
     payWord: "pay in USDT",
-    ref: "transaction hash",
-    askFor: "<b>transaction hash (TXID)</b> — 64 letters and numbers, shown in your wallet's transaction details",
-    placeholder: "Transaction hash (TXID)",
-    invalid:
-      "A transaction hash is 64 letters and numbers (0-9, a-f). Copy it from your wallet's transaction details — not the wallet address.",
-    valid: (v) => /^[0-9a-f]{64}$/.test(v),
+    ref: "transaction ID",
+    askFor: "<b>transaction ID (TXID)</b> — copy it from your wallet or exchange's transaction details",
+    placeholder: "Transaction ID (TXID)",
+    // No format is enforced: wallets and exchanges all write a TXID
+    // differently, so the admin is the one who checks it. Only an empty or
+    // absurdly long message is refused.
+    invalid: `Please send your transaction ID (TXID), up to ${MAX_REFERENCE_LENGTH} characters — copy it from your wallet or exchange.`,
+    valid: (v) => v.length > 0 && v.length <= MAX_REFERENCE_LENGTH,
     normalize: (v) => v.replace(/\s/g, "").toLowerCase(),
-    adminNote: "💳 Paid in USDT (TRC20) — look the hash up on a Tron explorer and check the amount and address.",
+    adminNote: "💳 Paid in USDT (TRC20) — look the transaction up on a Tron explorer and check the amount and address.",
   },
 };
 
@@ -252,7 +262,7 @@ export const accessRules = {
   name: (v) => /^[\p{L} .'-]{2,80}$/u.test(v),
   mobile: (v) => /^[6-9]\d{9}$/.test(v),
   email: (v) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(v) && v.length <= 120,
-  /** A UTR is 12 digits; a Tron transaction hash is 64 hex characters. */
+  /** UPI: exactly 12 digits. USDT: any non-empty transaction ID. */
   utr: (v, cfg) => paymentMethod(cfg).valid(paymentMethod(cfg).normalize(v)),
 };
 

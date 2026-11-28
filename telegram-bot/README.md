@@ -24,7 +24,7 @@ QR** and the person pays, then replies with the payment's reference:
 
 | `ACCESS_PAYMENT_METHOD` | QR is | The person pays with | And replies with |
 | --- | --- | --- | --- |
-| `usdt` (default) | a Tron (TRC20) wallet address | a crypto wallet | the 64-character **transaction hash (TXID)** |
+| `usdt` (default) | a Tron (TRC20) wallet address | a crypto wallet | the **transaction ID (TXID)**, in any format |
 | `upi` | a UPI QR | any UPI app | the 12-digit **UTR** |
 
 The reference is saved in the admin panel's database (table `AccessRequest`,
