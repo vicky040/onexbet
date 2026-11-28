@@ -308,6 +308,28 @@ export function accessDone({ paid = false, cfg } = {}) {
   ].join("\n");
 }
 
+/**
+ * What the person is told when an admin decides their request. Fixed wording
+ * only: the admin panel sends a decision and a name, never text of its own.
+ */
+export function accessDecision(decision, name) {
+  const who = esc(name);
+  if (decision === "APPROVED") {
+    return [
+      "✅ <b>Payment verified</b>",
+      "",
+      `Hi ${who}, we've checked your payment.`,
+      "Our team is setting up your account and will contact you right here with your login details.",
+    ].join("\n");
+  }
+  return [
+    "❌ <b>We couldn't verify your payment</b>",
+    "",
+    `Hi ${who}, your access request wasn't approved because we couldn't match your payment.`,
+    "If you think this is a mistake, tap <b>Support</b> and send us your transaction ID.",
+  ].join("\n");
+}
+
 export function adminAccessRequest(from, a, id, cfg) {
   const handle = from.username ? ` (@${esc(from.username)})` : "";
   return [

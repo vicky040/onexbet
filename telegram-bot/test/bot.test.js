@@ -758,6 +758,112 @@ describe("config", () => {
   });
 });
 
+describe("telling the person how their request went", () => {
+  const notifyCfg = { token: "123:test", accessApi: { url: "https://admin.example.com", key: "shared-key" } };
+  const call = (body, { key = "shared-key", method = "POST", raw } = {}) =>
+    new Request("https://bot.example.com/api/notify", {
+      method,
+      headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      ...(method === "POST" ? { body: raw ?? JSON.stringify(body) } : {}),
+    });
+  const fakeTelegram = (fail) => {
+    const sent = [];
+    return { sent, sendMessage: async (chatId, text, extra) => { if (fail) throw fail; sent.push({ chatId, text, extra }); } };
+  };
+  const good = { telegramId: "42", decision: "APPROVED", name: "Asha Rao" };
+  const run = async (req, api = fakeTelegram(), cfg = notifyCfg) => {
+    const { handleNotify } = await import("../src/notify.js");
+    const res = await handleNotify(req, cfg, api);
+    return { status: res.status, json: await res.json(), api };
+  };
+
+  test("an approval is sent to that person, with fixed wording", async () => {
+    const { status, json, api } = await run(call(good));
+    assert.equal(status, 200);
+    assert.equal(json.delivered, true);
+    assert.equal(api.sent.length, 1);
+    assert.equal(api.sent[0].chatId, "42");
+    assert.match(api.sent[0].text, /Payment verified/);
+    assert.match(api.sent[0].text, /Hi Asha Rao/);
+    assert.equal(api.sent[0].extra.parse_mode, "HTML");
+  });
+
+  test("a rejection says so and offers Support, never a refund or a promise to pay back", async () => {
+    const { api } = await run(call({ ...good, decision: "REJECTED" }));
+    assert.match(api.sent[0].text, /couldn't verify your payment/);
+    const buttons = api.sent[0].extra.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
+    assert.ok(buttons.includes("go:support"));
+    assert.doesNotMatch(api.sent[0].text, /refund/i);
+  });
+
+  test("the name cannot inject markup", async () => {
+    const { api } = await run(call({ ...good, name: "<b>Hax</b> & co" }));
+    assert.match(api.sent[0].text, /Hi &lt;b&gt;Hax&lt;\/b&gt; &amp; co/);
+  });
+
+  test("a wrong, missing or differently-long key is refused and nothing is sent", async () => {
+    for (const key of ["wrong", "shared-key-but-longer", "", null]) {
+      const { status, api } = await run(call(good, { key }));
+      assert.equal(status, 401, `key ${JSON.stringify(key)}`);
+      assert.equal(api.sent.length, 0);
+    }
+  });
+
+  test("with no key configured the endpoint is off, not open", async () => {
+    const { status, api } = await run(call(good), fakeTelegram(), { token: "1:t", accessApi: null });
+    assert.equal(status, 503);
+    assert.equal(api.sent.length, 0);
+  });
+
+  test("it only takes a POST", async () => {
+    assert.equal((await run(call(null, { method: "GET" }))).status, 405);
+  });
+
+  test("bad input is refused: free text cannot be smuggled in", async () => {
+    const bad = [
+      { ...good, decision: "PENDING" },
+      { ...good, decision: "approved" },
+      { ...good, telegramId: "abc" },
+      { ...good, telegramId: 42 },
+      { ...good, telegramId: "1".repeat(21) },
+      { ...good, name: "" },
+      { ...good, name: "x".repeat(81) },
+      { telegramId: "42", decision: "APPROVED" },
+      { ...good, text: "send money to me" }, // an extra field is ignored, never sent
+    ];
+    for (const body of bad.slice(0, -1)) {
+      const { status, api } = await run(call(body));
+      assert.equal(status, 400, JSON.stringify(body));
+      assert.equal(api.sent.length, 0);
+    }
+    const { api } = await run(call(bad.at(-1)));
+    assert.doesNotMatch(api.sent[0].text, /send money/, "an extra `text` field is ignored");
+    assert.equal((await run(call(null, { raw: "not json" }))).status, 400);
+  });
+
+  test("a person who blocked the bot, or never started it, is reported as undeliverable, not an error", async () => {
+    const { GrammyError } = await import("grammy");
+    for (const code of [403, 400]) {
+      const err = new GrammyError("x", { ok: false, error_code: code, description: "Forbidden" }, "sendMessage", {});
+      const { status, json } = await run(call(good), fakeTelegram(err));
+      assert.equal(status, 200);
+      assert.deepEqual({ ...json }, { ok: true, delivered: false, reason: "undeliverable" });
+    }
+  });
+
+  test("any other Telegram failure is a 502 so the panel knows to say so", async () => {
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      const { status, json } = await run(call(good), fakeTelegram(new Error("socket hang up")));
+      assert.equal(status, 502);
+      assert.equal(json.delivered, false);
+    } finally {
+      console.error = quiet;
+    }
+  });
+});
+
 describe("messages", () => {
   test("esc neutralises HTML", () => {
     assert.equal(msg.esc("<a>&"), "&lt;a&gt;&amp;");

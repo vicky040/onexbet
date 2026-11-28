@@ -20,6 +20,7 @@ import {
   createPayout,
   failPayout,
   recordPayin,
+  notifyAccessRequester,
   rejectDeposit,
   reviewAccessRequest,
   sendNotification,
@@ -200,7 +201,13 @@ async function decideAccessRequest(
       decision,
       note: str(form, "note"),
     });
-    return `${decision === "APPROVED" ? "Approved" : "Rejected"} ${request.name}`;
+
+    // Saved first; telling them is best-effort and never undoes the decision.
+    const told = await notifyAccessRequester(request, decision, admin.id);
+    const verb = decision === "APPROVED" ? "Approved" : "Rejected";
+    return told
+      ? `${verb} ${request.name} — they've been told on Telegram`
+      : `${verb} ${request.name}, but the Telegram notice was not delivered`;
   }, ["/access-requests", "/"]);
 }
 

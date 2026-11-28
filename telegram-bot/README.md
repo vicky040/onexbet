@@ -47,6 +47,18 @@ To switch it on:
 Leave `ACCESS_API_URL` empty and Request access is the plain three-question
 form that only messages the admin chat.
 
+### Telling the person the outcome
+
+When an admin approves or rejects a request in the panel, the person gets a
+message from the bot. The panel calls `POST /api/notify` on the bot with
+`Authorization: Bearer <ACCESS_API_KEY>` and `{ telegramId, decision, name }`.
+The wording lives here (`accessDecision` in `src/messages.js`); the panel can
+only choose *approved* or *rejected*, never send its own text. If the person
+has blocked the bot the decision still stands, and the panel notes on the
+request that you need to contact them yourself.
+
+It needs `BOT_NOTIFY_URL` (this bot's address) set on the **admin** project.
+
 The bot cannot confirm a payment happened — it only records what the person
 typed. Treat every row as a claim until you have matched it to your statement.
 

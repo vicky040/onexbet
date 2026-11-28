@@ -18,6 +18,7 @@ import {
 } from "./money";
 import type { Deposit, Payin, Payout } from "./types";
 import { writeAudit } from "./audit";
+import { notifyRequester } from "./bot-notify";
 
 /**
  * Every balance change in the system goes through this module.
@@ -1107,4 +1108,42 @@ export async function reviewAccessRequest(input: {
   });
 
   return request;
+}
+
+/**
+ * After a decision is saved, tells the person on Telegram. The decision stands
+ * whatever happens here. When the notice cannot be delivered, that is written
+ * into the request's note, which the panel shows under the name — the row has
+ * already turned to "Decided", so a message on the button would be gone.
+ *
+ * Returns whether they were told.
+ */
+export async function notifyAccessRequester(
+  request: { id: string; telegramId: string; name: string; reviewNote: string | null },
+  decision: "APPROVED" | "REJECTED",
+  adminId: string,
+): Promise<boolean> {
+  const result = await notifyRequester({
+    telegramId: request.telegramId,
+    name: request.name,
+    decision,
+  });
+  if (result.delivered) return true;
+
+  const warning = `Telegram notice not delivered (${result.reason}) — contact them yourself`;
+  await prisma.accessRequest.update({
+    where: { id: request.id },
+    data: {
+      reviewNote: [request.reviewNote, warning].filter(Boolean).join(" · "),
+    },
+  });
+  await writeAudit({
+    adminId,
+    action: "accessRequest.notifyFailed",
+    entity: "AccessRequest",
+    entityId: request.id,
+    summary: `Could not notify ${request.name} on Telegram`,
+    meta: { reason: result.reason, decision },
+  });
+  return false;
 }
