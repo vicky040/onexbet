@@ -28,7 +28,7 @@ await bot.start({
       console.log("assets/payment-qr.png is missing: Request access cannot show the QR until you add it.");
     }
     if (!cfg.adminChatId) {
-      console.log("ADMIN_CHAT_ID is not set: the Support button will say support is off.");
+      console.log("ADMIN_CHAT_ID is not set: Request access will say requests are closed.");
     }
   },
 });

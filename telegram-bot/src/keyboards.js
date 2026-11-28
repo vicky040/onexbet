@@ -6,7 +6,7 @@ export function mainKeyboard(cfg) {
     .text("📲 Get the app", "go:download")
     .text("🌐 Web panel", "go:panel")
     .row()
-    .text("💬 Support", "go:support")
+    .url("💬 Support", cfg.supportUrl)
     .text("❓ FAQ", "go:faq")
     .row()
     .text("🔐 Security", "go:security")
@@ -37,10 +37,18 @@ export function backKeyboard() {
   return new InlineKeyboard().text("⬅️ Back", "go:home");
 }
 
-/** FAQ and security lead naturally to support, so offer it. */
-export function backWithSupport() {
+/** FAQ and security lead naturally to support, so offer it. Opens a chat with them. */
+export function backWithSupport(cfg) {
   return new InlineKeyboard()
-    .text("💬 Ask support", "go:support")
+    .url("💬 Ask support", cfg.supportUrl)
+    .text("⬅️ Back", "go:home");
+}
+
+/** The /support screen: straight to the person, or back to the menu. */
+export function supportKeyboard(cfg) {
+  return new InlineKeyboard()
+    .url(`💬 Message @${cfg.supportHandle}`, cfg.supportUrl)
+    .row()
     .text("⬅️ Back", "go:home");
 }
 

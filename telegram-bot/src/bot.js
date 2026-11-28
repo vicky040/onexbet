@@ -11,10 +11,6 @@ const { esc } = msg;
 const LOGO = fileURLToPath(new URL("../assets/logo.png", import.meta.url));
 const HTML = { parse_mode: "HTML", link_preview_options: { is_disabled: true } };
 
-const MAX_SUPPORT_CHARS = 2000;
-/** Stops one person flooding the admin chat. */
-const SUPPORT_COOLDOWN_MS = 5 * 1000;
-
 export const COMMANDS = [
   { command: "start", description: "Welcome and main menu" },
   { command: "menu", description: "Show the menu" },
@@ -39,10 +35,11 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
   const accessTotal = cfg.accessApi ? msg.ACCESS_PAYMENT_STEP : 3;
 
   /**
-   * user id -> when they last sent a ticket. In-memory, so on a serverless host
-   * it only holds while the instance stays warm — a best-effort flood guard.
-   * Nothing else is remembered between updates: whether a message is a support
-   * message is read from what it replies to, not from stored state.
+   * `access:<user id>` -> when they last sent a request. In-memory, so on a
+   * serverless host it only holds while the instance stays warm — a
+   * best-effort flood guard. Nothing else is remembered between updates: which
+   * form step a message answers is read from what it replies to, not from
+   * stored state.
    */
   const lastTicketAt = new Map();
 
@@ -75,33 +72,21 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
         "🌐 <b>Web panel</b>\n━━━━━━━━━━━━━━━━━━━━\nSign in from any browser — nothing to install.",
         keyboards.panelKeyboard(cfg),
       ),
-    faq: (ctx) => show(ctx, msg.faq(cfg), keyboards.backWithSupport()),
-    security: (ctx) => show(ctx, msg.security(cfg), keyboards.backWithSupport()),
-    contact: (ctx) => show(ctx, msg.contact(cfg), keyboards.backWithSupport()),
+    faq: (ctx) => show(ctx, msg.faq(cfg), keyboards.backWithSupport(cfg)),
+    security: (ctx) => show(ctx, msg.security(cfg), keyboards.backWithSupport(cfg)),
+    contact: (ctx) => show(ctx, msg.contact(cfg), keyboards.backWithSupport(cfg)),
     help: (ctx) => show(ctx, msg.help(), keyboards.backKeyboard()),
     access: async (ctx) => {
       if (!cfg.adminChatId) {
-        return show(ctx, msg.supportUnavailable(cfg), keyboards.backKeyboard());
+        return show(ctx, msg.accessUnavailable(cfg), keyboards.backKeyboard());
       }
       return ctx.reply(msg.accessPrompt(1, {}, accessTotal), {
         ...HTML,
         reply_markup: { force_reply: true, input_field_placeholder: "Your full name" },
       });
     },
-    support: async (ctx) => {
-      if (!cfg.adminChatId) {
-        return show(ctx, msg.supportUnavailable(cfg), keyboards.backKeyboard());
-      }
-      // A fresh message with a reply box. The user's answer arrives as a reply
-      // to it, which is how the bot recognises a support message.
-      return ctx.reply(msg.supportPrompt(cfg), {
-        ...HTML,
-        reply_markup: {
-          force_reply: true,
-          input_field_placeholder: "Describe the problem…",
-        },
-      });
-    },
+    // A command cannot open a chat by itself, so /support shows a button that does.
+    support: (ctx) => show(ctx, msg.supportScreen(cfg), keyboards.supportKeyboard(cfg)),
   };
 
   // ---- commands ----------------------------------------------------------
@@ -131,7 +116,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
   }
   bot.command("support", (ctx) => screens.support(ctx));
 
-  bot.command("cancel", (ctx) => ctx.reply(msg.supportCancelled()));
+  bot.command("cancel", (ctx) => ctx.reply(msg.cancelled()));
 
   // ---- buttons -----------------------------------------------------------
 
@@ -144,49 +129,23 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
     if (screen) return screen(ctx);
   });
 
-  /** True when the message answers the bot's "Contact support" prompt. */
-  function isSupportReply(ctx) {
+  /**
+   * True when the message answers the old in-bot "Contact support" prompt.
+   * Support is now a person, but that prompt may still be open in someone's
+   * chat, so a reply to it is redirected rather than ignored.
+   */
+  function isOldSupportReply(ctx) {
     const original = ctx.message?.reply_to_message;
     return (
-      original?.from?.id === ctx.me.id && msg.isSupportPrompt(original.text)
+      original?.from?.id === ctx.me.id && msg.isOldSupportPrompt(original.text)
     );
   }
 
-  // ---- support: user -> admin -------------------------------------------
-
-  async function forwardToAdmin(ctx) {
-    const text = ctx.message.text.trim();
-    if (!text) return;
-    if (text.length > MAX_SUPPORT_CHARS) {
-      return ctx.reply(
-        `That's a bit long (${text.length} characters). Please keep it under ${MAX_SUPPORT_CHARS}.`,
-      );
-    }
-
-    const since = Date.now() - (lastTicketAt.get(ctx.from.id) ?? 0);
-    if (since < SUPPORT_COOLDOWN_MS) {
-      return ctx.reply("One moment — please wait a few seconds before sending another.");
-    }
-    lastTicketAt.set(ctx.from.id, Date.now());
-
-    try {
-      await ctx.api.sendMessage(
-        cfg.adminChatId,
-        msg.adminTicket(ctx.from, text, ctx.from.id),
-        HTML,
-      );
-    } catch (error) {
-      console.error("Could not reach the admin chat:", error.message);
-      lastTicketAt.delete(ctx.from.id);
-      return ctx.reply(
-        "Sorry, we couldn't deliver that just now. Please try again in a moment.",
-      );
-    }
-    await ctx.reply(msg.supportReceived(), {
+  const sendToSupport = (ctx) =>
+    ctx.reply(msg.supportMoved(cfg), {
       ...HTML,
-      reply_markup: keyboards.backKeyboard(),
+      reply_markup: keyboards.supportKeyboard(cfg),
     });
-  }
 
   // ---- request access: three replies, then one message to the admin ----------
 
@@ -222,7 +181,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
       console.error("Could not send the payment QR:", error.message);
       return ctx.reply(msg.accessQrUnavailable(), {
         ...HTML,
-        reply_markup: keyboards.backWithSupport(),
+        reply_markup: keyboards.backWithSupport(cfg),
       });
     }
   }
@@ -319,7 +278,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
       return ctx.reply(msg.accessExpired({ paying, cfg }), {
         ...HTML,
         // Starting over is the wrong nudge for someone who may have paid.
-        reply_markup: paying ? keyboards.backWithSupport() : keyboards.startAgainKeyboard(),
+        reply_markup: paying ? keyboards.backWithSupport(cfg) : keyboards.startAgainKeyboard(),
       });
     }
 
@@ -352,7 +311,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
     const original = ctx.message.reply_to_message;
     const userId = msg.ticketUserId(original?.text);
     if (!userId) {
-      return ctx.reply("Reply to one of the “New support message” notices to answer a user.");
+      return ctx.reply("Reply to one of the “New access request” notices to answer that person.");
     }
     try {
       await ctx.api.sendMessage(userId, msg.supportReply(ctx.message.text), HTML);
@@ -366,7 +325,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
   // ---- plain text --------------------------------------------------------
 
   bot.on("message:text", async (ctx) => {
-    // The admin chat: a reply to a ticket goes back to the user.
+    // The admin chat: a reply to an access request goes back to that person.
     if (cfg.adminChatId && ctx.chat.id === cfg.adminChatId) {
       if (ctx.message.reply_to_message) return relayAdminReply(ctx);
       return;
@@ -379,7 +338,7 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
       const prompt = msg.parseAccessPrompt(replied.text ?? replied.caption);
       if (prompt) return handleAccessReply(ctx, prompt);
     }
-    if (isSupportReply(ctx)) return forwardToAdmin(ctx);
+    if (isOldSupportReply(ctx)) return sendToSupport(ctx);
 
     await ctx.reply(msg.unknownText(), {
       ...HTML,
@@ -387,20 +346,20 @@ export function createBot(cfg, { botInfo, fetch: fetchImpl } = {}) {
     });
   });
 
-  // Photos, stickers and the rest are not supported in support chat or the
-  // request form. A payment screenshot is the likely one: the UTR is typed.
+  // Photos, stickers and the rest are not supported in the request form. A
+  // payment screenshot is the likely one: the transaction ID is typed.
   bot.on("message", async (ctx) => {
     if (ctx.chat.type !== "private") return;
     const replied = ctx.message.reply_to_message;
     const isAccessReply =
       replied?.from?.id === ctx.me.id &&
       msg.parseAccessPrompt(replied.text ?? replied.caption);
-    if (isSupportReply(ctx) || isAccessReply) {
+    if (isAccessReply) {
       await ctx.reply(
-        isAccessReply
-          ? `Please type your answer as text. For the payment, that's the ${msg.paymentMethod(cfg).ref} — a screenshot can't be read.`
-          : "Please send your message as text.",
+        `Please type your answer as text. For the payment, that's the ${msg.paymentMethod(cfg).ref} — a screenshot can't be read.`,
       );
+    } else if (isOldSupportReply(ctx)) {
+      await sendToSupport(ctx);
     }
   });
 

@@ -12,7 +12,8 @@ const cfg = {
   webUrl: "https://one-xbet.vercel.app",
   apkUrl: "https://one-xbet.vercel.app/downloads/onexbet-agent.apk",
   supportHours: "10:00 – 22:00 IST",
-  supportHandle: null,
+  supportHandle: "Onexbeetttt",
+  supportUrl: "https://t.me/Onexbeetttt",
 };
 
 const botInfo = {
@@ -64,8 +65,8 @@ function harness(config = cfg, options = {}) {
           ...extra,
         },
       }),
-    /** Answers the bot's "Contact support" prompt, as the reply box does. */
-    answeredPrompt: (text) =>
+    /** Replies to the old in-bot "Contact support" prompt, which may still be open in someone's chat. */
+    oldSupportPromptReply: (text) =>
       send({
         message: {
           message_id: nextUpdate,
@@ -78,7 +79,7 @@ function harness(config = cfg, options = {}) {
             date: 0,
             chat: { id: user.id, type: "private" },
             from: { id: botInfo.id, is_bot: true, first_name: "Test" },
-            text: msg.supportPrompt(cfg).replace(/<[^>]+>/g, ""),
+            text: "💬 Contact support\n━━━━━━━━━━━━━━━━━━━━\nType your message now and send it",
           },
         },
       }),
@@ -188,34 +189,92 @@ describe("menu and shortcuts", () => {
 });
 
 describe("support", () => {
-  test("tapping Support opens a reply box", async () => {
+  const SUPPORT_URL = "https://t.me/Onexbeetttt";
+  /** Every button in a reply, flattened. */
+  const buttons = (payload) => payload.reply_markup.inline_keyboard.flat();
+  const urls = (payload) => buttons(payload).map((b) => b.url).filter(Boolean);
+
+  test("the menu's Support button opens a chat with @Onexbeetttt, not a form in the bot", async () => {
+    const h = harness();
+    await h.typed("/menu");
+    const support = buttons(h.sent("sendMessage")[0]).find((b) => b.text.includes("Support"));
+    assert.equal(support.url, SUPPORT_URL);
+    assert.equal(support.callback_data, undefined, "a link, so Telegram opens the chat directly");
+  });
+
+  test("the /start menu has the same link", async () => {
+    const h = harness();
+    await h.typed("/start");
+    const menu = h.sent("sendMessage")[0];
+    assert.ok(urls(menu).includes(SUPPORT_URL));
+  });
+
+  test("/support shows who to message, with a button that opens the chat", async () => {
+    const h = harness();
+    await h.typed("/support");
+    const out = h.sent("sendMessage")[0];
+    assert.match(out.text, /Contact support/);
+    assert.match(out.text, /@Onexbeetttt/);
+    assert.match(out.text, /10:00 – 22:00 IST/);
+    assert.deepEqual(urls(out), [SUPPORT_URL]);
+    assert.equal(out.reply_markup.force_reply, undefined, "no reply box any more");
+  });
+
+  test("the old go:support button (still in old chats) leads to the same place", async () => {
     const h = harness();
     await h.tapped("go:support");
-    const prompt = h.sent("sendMessage")[0];
-    assert.match(prompt.text, /Contact support/);
-    assert.equal(prompt.reply_markup.force_reply, true);
+    const edit = h.sent("editMessageText")[0];
+    assert.deepEqual(urls(edit), [SUPPORT_URL]);
   });
 
-  test("a reply to the prompt reaches the admin chat with the user's id, escaped", async () => {
-    const h = harness();
-    await h.answeredPrompt("my <b>login</b> fails & fails");
-
-    const toAdmin = h.sent("sendMessage").find((p) => p.chat_id === ADMIN);
-    assert.ok(toAdmin, "forwarded to admin");
-    assert.match(toAdmin.text, /#id42/);
-    assert.match(toAdmin.text, /&lt;b&gt;login&lt;\/b&gt; fails &amp; fails/);
-
-    const toUser = h.sent("sendMessage").find((p) => p.chat_id === 42);
-    assert.match(toUser.text, /Message received/);
+  test("Ask support on the FAQ, Security and Contact screens is the same link", async () => {
+    for (const screen of ["faq", "security", "contact"]) {
+      const h = harness();
+      await h.tapped(`go:${screen}`);
+      const edit = h.sent("editMessageText")[0];
+      assert.ok(urls(edit).includes(SUPPORT_URL), `${screen} offers the link`);
+    }
   });
 
-  test("text that is not a reply to the prompt is not forwarded", async () => {
+  test("Contact names the person and works without any admin chat", async () => {
+    const h = harness({ ...cfg, adminChatId: null });
+    await h.tapped("go:contact");
+    assert.match(h.sent("editMessageText")[0].text, /Telegram: @Onexbeetttt/);
+    await h.typed("/support");
+    assert.deepEqual(urls(h.sent("sendMessage")[0]), [SUPPORT_URL], "support never needed the admin chat");
+  });
+
+  test("nothing typed in the bot is forwarded to the admin chat any more", async () => {
     const h = harness();
-    await h.typed("hi admin");
+    await h.typed("hello, I need help");
+    await h.oldSupportPromptReply("my login fails");
     assert.equal(h.sent("sendMessage").filter((p) => p.chat_id === ADMIN).length, 0);
   });
 
-  test("a reply to some other bot message is not forwarded", async () => {
+  test("someone replying to an old 'Contact support' prompt is sent to the person, not ignored", async () => {
+    const h = harness();
+    await h.oldSupportPromptReply("my login fails");
+    const out = h.sent("sendMessage").at(-1);
+    assert.match(out.text, /Support has moved/);
+    assert.match(out.text, /@Onexbeetttt/);
+    assert.deepEqual(urls(out), [SUPPORT_URL]);
+  });
+
+  test("a photo sent to that old prompt gets the same redirect", async () => {
+    const h = harness();
+    await h.typed("", {
+      text: undefined,
+      photo: [{ file_id: "x", file_unique_id: "y", width: 1, height: 1 }],
+      reply_to_message: {
+        message_id: 5, date: 0, chat: { id: 42, type: "private" },
+        from: { id: botInfo.id, is_bot: true, first_name: "Test" },
+        text: "💬 Contact support\n━━━\nType your message now",
+      },
+    });
+    assert.match(h.sent("sendMessage").at(-1).text, /Support has moved/);
+  });
+
+  test("a reply to some other bot message is not treated as support", async () => {
     const h = harness();
     await h.typed("hello", {
       reply_to_message: {
@@ -224,40 +283,34 @@ describe("support", () => {
         text: "✨ 1XBET Agent Panel",
       },
     });
-    assert.equal(h.sent("sendMessage").filter((p) => p.chat_id === ADMIN).length, 0);
+    assert.doesNotMatch(h.sent("sendMessage").at(-1).text, /Support has moved/);
   });
 
-  test("a second ticket straight away is held back", async () => {
-    const h = harness();
-    await h.answeredPrompt("first");
-    await h.answeredPrompt("second");
-    assert.equal(h.sent("sendMessage").filter((p) => p.chat_id === ADMIN).length, 1);
+  test("the handle can be changed in config, and the link follows", async () => {
+    const other = { ...cfg, supportHandle: "Helpdesk_Team", supportUrl: "https://t.me/Helpdesk_Team" };
+    const h = harness(other);
+    await h.typed("/support");
+    const out = h.sent("sendMessage")[0];
+    assert.match(out.text, /@Helpdesk_Team/);
+    assert.deepEqual(urls(out), ["https://t.me/Helpdesk_Team"]);
   });
 
-  test("an admin's reply goes back to the right user", async () => {
+  test("an admin's reply to an access request still goes back to that person", async () => {
     const h = harness();
-    const ticket = msg.adminTicket({ id: 42, first_name: "Asha" }, "help", 42);
-    await h.adminReplied("Try resetting your password.", ticket);
+    const notice = msg.adminAccessRequest({ id: 42, first_name: "Asha" }, { name: "Asha Rao", mobile: "9876543210", email: "a@x.com" }, 42);
+    await h.adminReplied("Your account is ready.", notice);
 
     const back = h.sent("sendMessage").find((p) => p.chat_id === 42);
-    assert.match(back.text, /Try resetting your password/);
+    assert.match(back.text, /Your account is ready/);
   });
 
-  test("a reply to something that is not a ticket is explained, not sent on", async () => {
+  test("a reply to something that is not an access request is explained, not sent on", async () => {
     const h = harness();
     await h.adminReplied("hello", "just some chat message");
     const out = h.sent("sendMessage");
     assert.equal(out.length, 1);
     assert.equal(out[0].chat_id, ADMIN);
-    assert.match(out[0].text, /Reply to one of the/);
-  });
-
-  test("with no admin chat configured, support says it is off", async () => {
-    const h = harness({ ...cfg, adminChatId: null });
-    await h.tapped("go:support");
-    assert.match(h.sent("editMessageText")[0].text, /isn't switched on/);
-    await h.answeredPrompt("anyone there?");
-    assert.equal(h.sent("sendMessage").filter((p) => p.chat_id === ADMIN).length, 0);
+    assert.match(out[0].text, /Reply to one of the .*access request/);
   });
 });
 
@@ -339,7 +392,8 @@ describe("request access", () => {
   test("with no admin chat configured, access says it is off", async () => {
     const h = harness({ ...cfg, adminChatId: null });
     await h.tapped("go:access");
-    assert.match(h.sent("editMessageText")[0].text, /isn't switched on/);
+    assert.match(h.sent("editMessageText")[0].text, /Requests aren't open right now/);
+    assert.match(h.sent("editMessageText")[0].text, /@Onexbeetttt/);
   });
 });
 
@@ -547,9 +601,9 @@ describe("request access with payment", () => {
     const out = late.sent("sendMessage").at(-1);
     assert.match(out.text, /Time's up/);
     assert.match(out.text, /already paid, don't pay again/);
-    const buttons = out.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
-    assert.ok(!buttons.includes("go:access"), "does not push a payer to start over");
-    assert.ok(buttons.includes("go:support"));
+    const all = out.reply_markup.inline_keyboard.flat();
+    assert.ok(!all.map((b) => b.callback_data).includes("go:access"), "does not push a payer to start over");
+    assert.ok(all.map((b) => b.url).includes("https://t.me/Onexbeetttt"), "offers Support as a link to the person");
   });
 
   test("a screenshot instead of a typed UTR is turned down politely", async () => {
@@ -759,7 +813,7 @@ describe("config", () => {
 });
 
 describe("telling the person how their request went", () => {
-  const notifyCfg = { token: "123:test", accessApi: { url: "https://admin.example.com", key: "shared-key" } };
+  const notifyCfg = { token: "123:test", supportUrl: "https://t.me/Onexbeetttt", accessApi: { url: "https://admin.example.com", key: "shared-key" } };
   const call = (body, { key = "shared-key", method = "POST", raw } = {}) =>
     new Request("https://bot.example.com/api/notify", {
       method,
@@ -791,8 +845,8 @@ describe("telling the person how their request went", () => {
   test("a rejection says so and offers Support, never a refund or a promise to pay back", async () => {
     const { api } = await run(call({ ...good, decision: "REJECTED" }));
     assert.match(api.sent[0].text, /couldn't verify your payment/);
-    const buttons = api.sent[0].extra.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
-    assert.ok(buttons.includes("go:support"));
+    const links = api.sent[0].extra.reply_markup.inline_keyboard.flat().map((b) => b.url);
+    assert.ok(links.includes("https://t.me/Onexbeetttt"), "Support opens a chat with the person");
     assert.doesNotMatch(api.sent[0].text, /refund/i);
   });
 
@@ -869,8 +923,9 @@ describe("messages", () => {
     assert.equal(msg.esc("<a>&"), "&lt;a&gt;&amp;");
   });
 
-  test("ticketUserId round-trips", () => {
-    assert.equal(msg.ticketUserId(msg.adminTicket({ first_name: "A" }, "x", 987)), 987);
+  test("ticketUserId finds the person in an access-request notice", () => {
+    const notice = msg.adminAccessRequest({ first_name: "A" }, { name: "A B", mobile: "9876543210", email: "a@x.com" }, 987);
+    assert.equal(msg.ticketUserId(notice), 987);
     assert.equal(msg.ticketUserId("nothing here"), null);
   });
 

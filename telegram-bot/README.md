@@ -9,9 +9,13 @@ A welcome, help and support bot for the agent app. Node.js 20+, built on
 - **Shortcuts** — the *Menu* button beside the text box lists `/menu`,
   `/download`, `/panel`, `/support`, `/faq`, `/security`, `/contact`, `/help`.
   They are registered automatically on startup.
-- **Support** — a user taps *Support*, types a message, and it lands in your
-  admin chat. **Reply to that message** and the answer goes back to the user.
-  Nothing is stored; the user's id travels in the message itself.
+- **Support** — every *Support* / *Ask support* button, and `/support`, opens a
+  Telegram chat with **@Onexbeetttt** (change it with `SUPPORT_HANDLE`). Support
+  is a person, so nothing typed into the bot is forwarded any more. Someone
+  replying to the old in-bot "Contact support" prompt is pointed to that
+  handle instead of being ignored.
+- **Access requests** land in your admin chat. **Reply to one** and your answer
+  goes back to that person. Nothing is stored; their id travels in the message.
 
 It never creates an account itself. Accounts are made by an administrator in
 the admin panel.
@@ -66,7 +70,7 @@ typed. Treat every row as a claim until you have matched it to your statement.
 
 1. In Telegram, message **@BotFather** → `/newbot` → copy the token.
 2. `cp .env.example .env` and set `BOT_TOKEN`.
-3. For support, create a private group, add the bot, send any message there,
+3. For access requests, create a private group, add the bot, send any message there,
    and get the group's id (it starts with `-100`) — for example by adding
    **@RawDataBot** briefly, or from
    `https://api.telegram.org/bot<TOKEN>/getUpdates`. Put it in `ADMIN_CHAT_ID`.

@@ -58,6 +58,11 @@ export function loadConfig() {
     throw new Error("ACCESS_PAY_ADDRESS must be a Tron (TRC20) address, starting with T.");
   }
 
+  const supportHandle = (process.env.SUPPORT_HANDLE?.trim().replace(/^@/, "")) || "Onexbeetttt";
+  if (!/^\w{5,32}$/.test(supportHandle)) {
+    throw new Error("SUPPORT_HANDLE must be a Telegram username (5–32 letters, digits or underscores).");
+  }
+
   return {
     token: required("BOT_TOKEN"),
     /**
@@ -73,7 +78,10 @@ export function loadConfig() {
     /** USDT only: the chain the QR's address is on, and the address itself. */
     accessNetwork: process.env.ACCESS_PAY_NETWORK?.trim() || "TRC20 (Tron)",
     accessAddress,
-    /** Where support messages are forwarded. Support is off when unset. */
+    /**
+     * Where access requests are announced, and where the admin's replies to
+     * them are relayed back to the person. Request access is off when unset.
+     */
     adminChatId: adminChatId ? Number(adminChatId) : null,
     brand: process.env.BRAND_NAME?.trim() || "1XBET",
     webUrl: optionalUrl("WEB_URL", "https://one-xbet.vercel.app"),
@@ -82,6 +90,8 @@ export function loadConfig() {
       "https://one-xbet.vercel.app/downloads/onexbet-agent.apk",
     ),
     supportHours: process.env.SUPPORT_HOURS?.trim() || "10:00 – 22:00 IST",
-    supportHandle: process.env.SUPPORT_HANDLE?.trim().replace(/^@/, "") || null,
+    /** Support is a person on Telegram; every Support button opens a chat with them. */
+    supportHandle,
+    supportUrl: `https://t.me/${supportHandle}`,
   };
 }

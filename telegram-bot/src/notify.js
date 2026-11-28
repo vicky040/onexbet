@@ -65,7 +65,7 @@ export async function handleNotify(request, cfg, api = new Api(cfg.token)) {
     await api.sendMessage(telegramId, msg.accessDecision(decision, name.trim()), {
       ...HTML,
       reply_markup:
-        decision === "REJECTED" ? keyboards.backWithSupport() : keyboards.backKeyboard(),
+        decision === "REJECTED" ? keyboards.backWithSupport(cfg) : keyboards.backKeyboard(),
     });
     return json({ ok: true, delivered: true });
   } catch (error) {

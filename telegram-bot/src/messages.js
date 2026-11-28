@@ -68,7 +68,7 @@ export function welcome(cfg, firstName) {
     `This is the official assistant for the <b>${esc(cfg.brand)} Agent Panel</b>.`,
     LINE,
     "📲 <b>Get the app</b> — Android download and web panel",
-    "💬 <b>Support</b> — message our team, we reply here",
+    "💬 <b>Support</b> — chat with our team on Telegram",
     "❓ <b>FAQ</b> — answers to common questions",
     "🔑 <b>Request access</b> — ask for an account",
     "🔐 <b>Security</b> — keep your account safe",
@@ -131,36 +131,37 @@ export function security(cfg) {
   ].join("\n");
 }
 
-export function supportPrompt(cfg) {
+/** The Support screen: support is a person, so this points straight at them. */
+export function supportScreen(cfg) {
   return [
     "💬 <b>Contact support</b>",
     LINE,
-    "Type your message now and send it — include your registered mobile number and what went wrong.",
+    `Tap below to chat with <b>@${esc(cfg.supportHandle)}</b> on Telegram. Tell them your registered mobile number and what went wrong.`,
     "",
     `🕒 Support hours: <b>${esc(cfg.supportHours)}</b>`,
-    "",
-    "<i>Reply to this message. Ignore it if you'd rather not send anything.</i>",
   ].join("\n");
 }
 
-/** Recognises the prompt above when a user replies to it. */
-export function isSupportPrompt(text) {
+/**
+ * Support used to be a message typed into this bot. Anyone who still has that
+ * old "Contact support" prompt open is sent to the person instead of being
+ * ignored — their message would otherwise go nowhere.
+ */
+export function isOldSupportPrompt(text) {
   return typeof text === "string" && text.startsWith("💬 Contact support");
 }
 
-export function supportUnavailable(cfg) {
-  const handle = cfg.supportHandle
-    ? ` You can reach us at @${esc(cfg.supportHandle)}.`
-    : "";
-  return `💬 Support chat isn't switched on right now.${handle}`;
+export function supportMoved(cfg) {
+  return [
+    "💬 <b>Support has moved</b>",
+    "",
+    `Please message <b>@${esc(cfg.supportHandle)}</b> directly — messages sent here no longer reach our team.`,
+  ].join("\n");
 }
 
-export function supportReceived() {
-  return [
-    "✅ <b>Message received</b>",
-    "",
-    "Our team will reply right here. You don't need to send it again.",
-  ].join("\n");
+/** Request access needs the admin chat, so it is the thing that can be off. */
+export function accessUnavailable(cfg) {
+  return `🔑 Requests aren't open right now. You can reach us at @${esc(cfg.supportHandle)}.`;
 }
 
 // ---- request access ------------------------------------------------------
@@ -350,7 +351,7 @@ export function adminAccessRequest(from, a, id, cfg) {
   ].join("\n");
 }
 
-export function supportCancelled() {
+export function cancelled() {
   return "Okay, cancelled. Nothing was sent.";
 }
 
@@ -360,8 +361,8 @@ export function contact(cfg) {
     LINE,
     `🕒 Support hours: <b>${esc(cfg.supportHours)}</b>`,
   ];
-  if (cfg.supportHandle) lines.push(`💬 Telegram: @${esc(cfg.supportHandle)}`);
-  lines.push("", "Or use <b>Support</b> in the menu to message us here.");
+  lines.push(`💬 Telegram: @${esc(cfg.supportHandle)}`);
+  lines.push("", "Tap <b>Support</b> in the menu to open a chat with us.");
   return lines.join("\n");
 }
 
@@ -374,7 +375,7 @@ export function help() {
     "/download — get the app",
     "/panel — open the web panel",
     "/access — request an account",
-    "/support — message our team",
+    "/support — chat with our support team",
     "/faq — common questions",
     "/security — stay safe",
     "/contact — support hours and details",
@@ -386,26 +387,12 @@ export function unknownText() {
   return "I didn't catch that. Use the menu below, or /help for the list of shortcuts.";
 }
 
-/** What the admin sees. The #id line is how a reply finds its way back. */
-export function adminTicket(from, text, id) {
-  const name = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Unknown";
-  const handle = from.username ? ` (@${esc(from.username)})` : "";
-  return [
-    "📩 <b>New support message</b>",
-    `👤 ${esc(name)}${handle}`,
-    `🆔 #id${id}`,
-    LINE,
-    esc(text),
-    LINE,
-    "<i>Reply to this message to answer them.</i>",
-  ].join("\n");
-}
-
+/** An admin's reply to an access request, as the person receives it. */
 export function supportReply(text) {
   return [`💬 <b>Support</b>`, LINE, esc(text)].join("\n");
 }
 
-/** Pulls the user id back out of an admin ticket message. */
+/** Pulls the user id back out of an access-request notice (its #id line). */
 export function ticketUserId(ticketText) {
   const match = /#id(\d+)/.exec(ticketText ?? "");
   return match ? Number(match[1]) : null;
